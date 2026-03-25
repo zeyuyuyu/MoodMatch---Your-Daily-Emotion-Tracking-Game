@@ -1,42 +1,59 @@
 import numpy as np
-import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.models import load_model
 
-class EmotionTracker:
+class MoodMatchGame:
     def __init__(self):
-        self.emotions = []
-        self.timestamps = []
+        self.emotion_model = load_model('emotion_model.h5')
+        self.user_mood_history = []
 
-    def log_emotion(self, emotion, timestamp):
-        self.emotions.append(emotion)
-        self.timestamps.append(timestamp)
+    def analyze_emotion(self, image):
+        """
+        Analyze the emotion in a given image using a pre-trained deep learning model.
+        """
+        image = preprocess_image(image)
+        emotion_probs = self.emotion_model.predict(image)[0]
+        emotion_labels = ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']
+        emotion = emotion_labels[np.argmax(emotion_probs)]
+        return emotion
 
-    def analyze_emotions(self):
-        emotion_counts = {}
-        for emotion in self.emotions:
-            if emotion in emotion_counts:
-                emotion_counts[emotion] += 1
-            else:
-                emotion_counts[emotion] = 1
+    def track_mood(self, emotion):
+        """
+        Track the user's mood history and provide personalized recommendations.
+        """
+        self.user_mood_history.append(emotion)
+        mood_frequency = {e: self.user_mood_history.count(e) for e in set(self.user_mood_history)}
+        most_common_mood = max(mood_frequency, key=mood_frequency.get)
+        recommendation = get_mood_recommendation(most_common_mood)
+        return recommendation
 
-        return emotion_counts
+    def play(self, image):
+        """
+        Analyze the emotion in an image and provide a personalized mood recommendation.
+        """
+        emotion = self.analyze_emotion(image)
+        recommendation = self.track_mood(emotion)
+        return emotion, recommendation
 
-    def visualize_emotions(self):
-        emotion_counts = self.analyze_emotions()
-        emotions = list(emotion_counts.keys())
-        counts = list(emotion_counts.values())
+def preprocess_image(image):
+    """
+    Preprocess the input image for emotion analysis.
+    """
+    image = tf.image.resize(image, (48, 48))
+    image = tf.keras.applications.mobilenet_v2.preprocess_input(image)
+    return image
 
-        plt.figure(figsize=(10, 6))
-        plt.bar(emotions, counts)
-        plt.xlabel('Emotion')
-        plt.ylabel('Count')
-        plt.title('Emotion Tracking')
-        plt.xticks(rotation=90)
-        plt.show()
-
-# Example usage
-tracker = EmotionTracker()
-tracker.log_emotion('happy', '2023-04-01 10:00:00')
-tracker.log_emotion('sad', '2023-04-02 14:30:00')
-tracker.log_emotion('happy', '2023-04-03 09:15:00')
-tracker.log_emotion('angry', '2023-04-04 16:45:00')
-tracker.visualize_emotions()
+def get_mood_recommendation(mood):
+    """
+    Provide a personalized recommendation based on the user's most common mood.
+    """
+    recommendations = {
+        'angry': 'Take a deep breath and try a calming activity like meditation.',
+        'disgust': 'Reflect on what is causing this feeling and consider how to address it.',
+        'fear': 'Talk to a friend or write down your thoughts to help process the emotion.',
+        'happy': 'Savor this positive mood and find ways to spread more joy in your day.',
+        'sad': 'Be kind to yourself and engage in activities that lift your spirits.',
+        'surprise': 'Embrace the unexpected and use this as an opportunity for growth.',
+        'neutral': 'Check in with yourself and see if there are any emotions you'd like to explore further.'
+    }
+    return recommendations[mood]
